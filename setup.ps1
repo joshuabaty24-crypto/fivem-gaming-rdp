@@ -1,39 +1,33 @@
 #Requires -RunAsAdministrator
+$ErrorActionPreference = 'Stop'
 
-Write-Host "FiveM gaming PC setup" -ForegroundColor Cyan
+Write-Host 'Configuring private Remote Desktop access over Tailscale...' -ForegroundColor Cyan
 
-# Check Windows edition and GPU
 $os = Get-CimInstance Win32_OperatingSystem
-$gpu = Get-CimInstance Win32_VideoController
-$cpu = Get-CimInstance Win32_Processor
-$ram = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
-
-Write-Host "Windows: $($os.Caption)" 
-Write-Host "CPU: $($cpu.Name)"
-Write-Host "RAM: $ram GB"
-Write-Host "GPU: $($gpu.Name -join ', ')"
-
-# Warn when no NVIDIA adapter is detected
-if (-not (($gpu.Name -join ' ') -match 'NVIDIA')) {
-    Write-Warning "NVIDIA GPU was not detected. Install the GPU drivers and re-run this script."
+if ($os.Caption -match 'Home') {
+    throw 'Windows Home cannot host Microsoft Remote Desktop. Use Windows Pro, Enterprise, or Education, or use Parsec instead.'
 }
 
-# Reduce unnecessary startup delays for a local game-session setup
-try {
-    Get-Service "SysMain" -ErrorAction SilentlyContinue | Set-Service -StartupType Disabled
-} catch {}
+# Require Network Level Authentication for RDP connections.
+$rdpTcpPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp'
+Set-ItemProperty -Path $rdpTcpPath -Name UserAuthentication -Type DWord -Value 1
 
-# Verify Remote Desktop is disabled from public exposure by default
-Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 1
+# Enable Remote Desktop connections.
+Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name fDenyTSConnections -Type DWord -Value 0
+Set-Service -Name TermService -StartupType Manual
+Start-Service -Name TermService
 
-# Create official FiveM shortcut
-$desktop = [Environment]::GetFolderPath('Desktop')
-$shortcutPath = Join-Path $desktop 'FiveM Official Download.url'
-@"
-[InternetShortcut]
-URL=https://fivem.net/
-"@ | Set-Content -Encoding ASCII $shortcutPath
+# Allow built-in RDP firewall rules only from Tailscale IPv4 addresses.
+$rdpRules = Get-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue
+if (-not $rdpRules) {
+    throw 'Could not find Windows Remote Desktop firewall rules. Confirm Windows is Pro/Enterprise/Education and try again.'
+}
+$rdpRules | Set-NetFirewallRule -Enabled True -Profile Any
+$rdpRules | Get-NetFirewallAddressFilter | Set-NetFirewallAddressFilter -RemoteAddress '100.64.0.0/10'
 
-Write-Host "Setup checks complete." -ForegroundColor Green
-Write-Host "Next: install Tailscale and Parsec, then create a room using your own account."
-Write-Host "Do not forward port 3389 directly to the internet."
+Write-Host ''
+Write-Host 'RDP is enabled with Network Level Authentication and firewall access limited to Tailscale.' -ForegroundColor Green
+Write-Host 'Confirm Tailscale is installed and signed in on this PC and your client device.'
+Write-Host 'Find this PC\'s Tailscale IP in the Tailscale app, then connect to that IP using Remote Desktop.'
+Write-Host 'Do not forward port 3389 on your router. The PC must be powered on and awake.'
+Write-Host "Windows edition: $($os.Caption)"

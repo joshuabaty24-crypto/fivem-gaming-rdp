@@ -1,48 +1,39 @@
-# fivem-gaming-rdp
+# FiveM gaming PC: private RDP setup
 
-A Windows 11 setup kit for securely exposing a local gaming PC to your own devices with **Tailscale + Parsec**.
-
-This repository does not provide, host, or connect to a remote PC. It only prepares a Windows PC you own and control. Do not expose RDP's TCP 3389 directly to the internet.
+This repository configures a Windows PC you own for Remote Desktop access over Tailscale. It does not provide a hosted PC, cloud GPU, or FiveM installation.
 
 ## Requirements
 
-- Windows 11
-- NVIDIA GTX/RTX GPU
+- Windows 11 **Pro, Enterprise, or Education** (Windows Home cannot host Microsoft's built-in Remote Desktop)
 - Administrator access
-- Internet access
-- Official FiveM download
+- Tailscale installed and signed in on both the PC and the device you'll connect from
+- An account with a password; keep Network Level Authentication enabled
 
-## Quick setup
+## Setup
 
-1. Install current NVIDIA Game Ready or Studio drivers.
-2. Install [Tailscale](https://tailscale.com/download) and sign in on the gaming PC and client devices.
-3. Install [Parsec](https://parsec.app/download) on both machines and configure it for the gaming PC.
-4. Run `setup.ps1` from an elevated PowerShell prompt:
+1. Install Tailscale from https://tailscale.com/download on the Windows PC and your client device. Sign in to the same tailnet.
+2. Download `setup.ps1` from this repository onto the Windows PC.
+3. Open PowerShell **as Administrator** and run:
 
-```powershell
-Set-ExecutionPolicy -Scope Process -Bypass
-.\setup.ps1
-```
+   ```powershell
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+   .\setup.ps1
+   ```
 
-## What the script does
+4. On the client, open the Remote Desktop app and connect to the Windows PC's Tailscale IP address (shown in the Tailscale app, usually in the `100.x.x.x` range). Sign in with a Windows account on that PC.
+5. The PC must be powered on and awake to accept connections.
 
-- Applies a basic Windows gaming and remote-session configuration
-- Enables PowerShell remoting only for a loopback or private-network workflow
-- Creates a desktop shortcut to the official FiveM download page
-- Prints GPU, Windows, RAM, network, and RDP status
+## Security notes
 
-It does **not** modify or bypass FiveM, anti-cheat, Windows licensing, or network restrictions.
+- The setup enables RDP inbound only from Tailscale's `100.64.0.0/10` address range and requires Network Level Authentication.
+- Do **not** forward TCP/UDP port 3389 on your router or expose RDP to the public internet.
+- Keep Windows and GPU drivers updated. Use a strong Windows account password and secure your Tailscale account with MFA.
+- RDP is convenient for administration but may not provide good gaming performance. For interactive gaming, consider Parsec over Tailscale.
+- Only install FiveM from https://fivem.net/ and follow its terms.
 
-## Security
+## Limitations
 
-- Use Tailscale for remote access instead of forwarding port 3389.
-- Keep Windows and NVIDIA drivers updated.
-- Use a strong Windows account password and Microsoft account MFA.
-- Never share your Tailscale keys or account credentials.
-
-## FiveM
-
-Download FiveM only from the official site: https://fivem.net/
+The script cannot run through GitHub or start a PC remotely. It must be run locally on the Windows host. It does not bypass Windows licensing, FiveM protections, cloud billing, or provider requirements.
 
 ## License
 
